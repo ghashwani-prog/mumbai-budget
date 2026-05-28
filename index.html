@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+
+  <!-- PWA Meta -->
+  <meta name="theme-color" content="#0D1117" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MumbaiBudget" />
+  <meta name="description" content="Daily expense tracker for Mumbai" />
+  <meta name="mobile-web-app-capable" content="yes" />
+
+  <title>Mumbai Budget</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%230D1117'/><text y='72' x='50' font-size='65' text-anchor='middle'>🏙️</text></svg>" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: #070A0F; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+    body { font-family: 'DM Sans', 'Segoe UI', system-ui, sans-serif; }
+    #root { min-height: 100vh; }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+    input[type=number] { -moz-appearance: textfield; }
+    select option { background: #161B22; color: #E6EDF3; }
+    ::-webkit-scrollbar { display: none; }
+    * { scrollbar-width: none; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.22.5/babel.min.js"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect, useCallback } = React;
+
+    // ── THEME ─────────────────────────────────────────────────────────────────
+    const ACCENT = "#FFD166";
+    const BG     = "#0D1117";
+    const CARD   = "#161B22";
+    const CARD2  = "#1C2330";
+    const TEXT   = "#E6EDF3";
+    const MUTED  = "#8B949E";
+    const GREEN  = "#7BDC9C";
+    const RED    = "#FF6B6B";
+
+    // ── DATA ──────────────────────────────────────────────────────────────────
+    const DEFAULT_INCOME = 100000;
+
+    const DEFAULT_CATEGORIES = [
+      { name: "Rent",                budget: 30000, icon: "🏠", color: "#E8504A" },
+      { name: "House Help",          budget: 4400,  icon: "🧹", color: "#E8784A" },
+      { name: "Travel",              budget: 9000,  icon: "🚗", color: "#E8A84A" },
+      { name: "Electricity",         budget: 4000,  icon: "⚡", color: "#D4C84A" },
+      { name: "Mobile + WiFi",       budget: 2000,  icon: "📱", color: "#7EC84A" },
+      { name: "Credit Card",         budget: 10000, icon: "💳", color: "#4AC878" },
+      { name: "Groceries & Food",    budget: 8000,  icon: "🛒", color: "#4AC8B8" },
+      { name: "Household Items",     budget: 3000,  icon: "🏡", color: "#4AA8E8" },
+      { name: "Gym / Fitness",       budget: 3000,  icon: "💪", color: "#4A78E8" },
+      { name: "Eating Out",          budget: 5000,  icon: "🍽️", color: "#784AE8" },
+      { name: "Shopping",            budget: 3000,  icon: "🛍️", color: "#B84AE8" },
+      { name: "OTT / Subscriptions", budget: 1000,  icon: "📺", color: "#E84AB8" },
+      { name: "Misc / Fun / Social", budget: 2500,  icon: "🎉", color: "#E84A78" },
+      { name: "SIP / Mutual Funds",  budget: 10000, icon: "📈", color: "#2EC4A4" },
+      { name: "Emergency Savings",   budget: 5000,  icon: "🛡️", color: "#2E8AC4" },
+    ];
+
+    const MUMBAI_PRESETS = [
+      { emoji: "🍵", name: "Chai",      amount: 20,  category: "Groceries & Food"   },
+      { emoji: "🌮", name: "Vada Pav",  amount: 25,  category: "Eating Out"         },
+      { emoji: "🚂", name: "Local",     amount: 15,  category: "Travel"             },
+      { emoji: "🛺", name: "Auto",      amount: 60,  category: "Travel"             },
+      { emoji: "🚕", name: "Ola/Uber",  amount: 200, category: "Travel"             },
+      { emoji: "🍱", name: "Dabba",     amount: 150, category: "Eating Out"         },
+      { emoji: "🥛", name: "Milk",      amount: 70,  category: "Groceries & Food"   },
+      { emoji: "📰", name: "News",      amount: 10,  category: "Misc / Fun / Social"},
+      { emoji: "💊", name: "Medicine",  amount: 100, category: "Misc / Fun / Social"},
+      { emoji: "💈", name: "Haircut",   amount: 300, category: "Misc / Fun / Social"},
+      { emoji: "☕", name: "Coffee",    amount: 80,  category: "Eating Out"         },
+      { emoji: "🌿", name: "Sabzi",     amount: 100, category: "Groceries & Food"   },
+      { emoji: "🪣", name: "LPG/Gas",   amount: 900, category: "Household Items"    },
+      { emoji: "🏊", name: "Swim",      amount: 500, category: "Gym / Fitness"      },
+    ];
+
+    const PALETTE = [
+      "#E8504A","#E8784A","#E8A84A","#D4C84A","#7EC84A","#4AC878",
+      "#4AC8B8","#4AA8E8","#4A78E8","#784AE8","#B84AE8","#E84AB8",
+      "#E84A78","#FF6B9D","#00C9A7","#FFA07A","#20B2AA","#FF8C42",
+    ];
+
+    // ── HELPERS ───────────────────────────────────────────────────────────────
+    const fmt   = (n) => "₹" + Math.abs(n).toLocaleString("en-IN", { maximumFractionDigits: 0 });
+    const toStr = () => new Date().toISOString().slice(0, 10);
+    const mkKey = (d) => d.slice(0, 7);
+    const curMo = () => toStr().slice(0, 7);
+
+    // ── LOCALSTORAGE HELPERS ──────────────────────────────────────────────────
+    const lsGet = (key, fallback) => {
+      try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
+      catch (_) { return fallback; }
+    };
+    const lsSet = (key, val) => {
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch (_) {}
+    };
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // APP
+    // ══════════════════════════════════════════════════════════════════════════
+    function App() {
+      const [tab, setTab]             = useState("home");
+      const [expenses, setExpenses]   = useState(() => lsGet("expenses", []));
+      const [income, setIncome]       = useState(() => lsGet("mbincome", DEFAULT_INCOME));
+      const [budgetOvr, setBudgetOvr] = useState(() => lsGet("mbovr", {}));
+      const [customCats, setCustomCats] = useState(() => lsGet("mbcats", []));
+      const [form, setForm]           = useState({ date: toStr(), category: DEFAULT_CATEGORIES[0].name, amount: "", note: "" });
+      const [added, setAdded]         = useState(false);
+
+      const effDefaults = DEFAULT_CATEGORIES.map(c => ({ ...c, budget: budgetOvr[c.name] ?? c.budget }));
+      const allCats = [...effDefaults, ...customCats];
+
+      const saveExp  = (l) => lsSet("expenses", l);
+      const saveInc  = (v) => lsSet("mbincome", v);
+      const saveOvr  = (o) => lsSet("mbovr", o);
+      const saveCats = (c) => lsSet("mbcats", c);
+
+      const addExpense = () => {
+        const amt = Number(form.amount);
+        if (!form.amount || isNaN(amt) || amt <= 0) return;
+        const e = { id: Date.now(), date: form.date, category: form.category, amount: amt, note: form.note.trim() };
+        const u = [e, ...expenses];
+        setExpenses(u); saveExp(u);
+        setForm(f => ({ ...f, amount: "", note: "" }));
+        setAdded(true); setTimeout(() => setAdded(false), 1800);
+      };
+
+      const delExpense = (id) => {
+        const u = expenses.filter(e => e.id !== id);
+        setExpenses(u); saveExp(u);
+      };
+
+      const updateIncome = (v) => { setIncome(v); saveInc(v); };
+      const updateBudget = (n, b) => { const u = { ...budgetOvr, [n]: b }; setBudgetOvr(u); saveOvr(u); };
+      const addCat  = (c) => { const u = [...customCats, c]; setCustomCats(u); saveCats(u); };
+      const delCat  = (n) => { const u = customCats.filter(c => c.name !== n); setCustomCats(u); saveCats(u); };
+      const resetData = () => { setExpenses([]); lsSet("expenses", []); };
+
+      const moExps   = expenses.filter(e => mkKey(e.date) === curMo());
+      const totalSp  = moExps.reduce((s, e) => s + e.amount, 0);
+      const remain   = income - totalSp;
+      const spPct    = Math.min((totalSp / income) * 100, 100);
+      const catSp    = (n) => moExps.filter(e => e.category === n).reduce((s, e) => s + e.amount, 0);
+      const todayExp = expenses.filter(e => e.date === toStr());
+      const todayTot = todayExp.reduce((s, e) => s + e.amount, 0);
+      const daysInMo = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate();
+      const daysLeft = daysInMo - new Date().getDate();
+      const dailyLft = daysLeft > 0 ? Math.floor(remain / daysLeft) : remain;
+
+      const byDate = {};
+      expenses.forEach(e => { if (!byDate[e.date]) byDate[e.date] = []; byDate[e.date].push(e); });
+      const sortedDates = Object.keys(byDate).sort((a, b) => b.localeCompare(a)).slice(0, 90);
+
+      return (
+        <div style={S.shell}>
+          <div style={S.phone}>
+            {/* STATUS BAR */}
+            <div style={S.statusBar}>
+              <span style={S.statusTime}>
+                {new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+              </span>
+              <span style={S.statusRight}>🏙️ Mumbai</span>
+            </div>
+
+            {/* CONTENT */}
+            <div style={S.content}>
+              {tab === "home"     && <HomeTab income={income} totalSp={totalSp} remain={remain} spPct={spPct} todayTot={todayTot} todayExp={todayExp} catSp={catSp} allCats={allCats} daysLeft={daysLeft} dailyLft={dailyLft} />}
+              {tab === "add"      && <AddTab form={form} setForm={setForm} addExpense={addExpense} added={added} allCats={allCats} />}
+              {tab === "budget"   && <BudgetTab catSp={catSp} allCats={allCats} />}
+              {tab === "stats"    && <StatsTab expenses={expenses} income={income} allCats={allCats} catSp={catSp} sortedDates={sortedDates} byDate={byDate} delExpense={delExpense} />}
+              {tab === "settings" && <SettingsTab income={income} updateIncome={updateIncome} updateBudget={updateBudget} allCats={allCats} customCats={customCats} addCat={addCat} delCat={delCat} resetData={resetData} />}
+            </div>
+
+            {/* BOTTOM NAV */}
+            <div style={S.nav}>
+              {[
+                { id: "home",     icon: "⊙", label: "Home"    },
+                { id: "add",      icon: "＋", label: "Add",    bubble: true },
+                { id: "budget",   icon: "▦", label: "Budget"  },
+                { id: "stats",    icon: "≋", label: "Insights"},
+                { id: "settings", icon: "⚙", label: "More"    },
+              ].map(t => (
+                <button key={t.id} onClick={() => setTab(t.id)} style={S.navBtn}>
+                  <span style={tab === t.id ? S.navIconActive : S.navIcon}>
+                    {t.bubble ? <span style={S.addBubble}>{t.icon}</span> : t.icon}
+                  </span>
+                  <span style={{ ...S.navLabel, color: tab === t.id && !t.bubble ? ACCENT : MUTED }}>
+                    {t.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // HOME TAB
+    // ══════════════════════════════════════════════════════════════════════════
+    function HomeTab({ income, totalSp, remain, spPct, todayTot, todayExp, catSp, allCats, daysLeft, dailyLft }) {
+      const month    = new Date().toLocaleString("en-IN", { month: "long", year: "numeric" });
+      const overBudg = remain < 0;
+
+      return (
+        <div style={S.page}>
+          <div style={S.heroCard}>
+            <div style={S.heroLabel}>Monthly Income</div>
+            <div style={S.heroIncome}>{fmt(income)}</div>
+            <div style={S.arcWrap}>
+              <svg width="180" height="100" viewBox="0 0 180 100">
+                <path d="M10,90 A80,80 0 0,1 170,90" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="12" strokeLinecap="round" />
+                <path d="M10,90 A80,80 0 0,1 170,90" fill="none" stroke={overBudg ? RED : ACCENT}
+                  strokeWidth="12" strokeLinecap="round"
+                  strokeDasharray={`${(spPct / 100) * 251.2} 251.2`} />
+              </svg>
+              <div style={S.arcCenter}>
+                <div style={S.arcPct}>{spPct.toFixed(0)}%</div>
+                <div style={S.arcSub}>used</div>
+              </div>
+            </div>
+            <div style={S.heroRow}>
+              <div style={S.heroStat}>
+                <div style={S.heroStatVal}>{fmt(totalSp)}</div>
+                <div style={S.heroStatLabel}>Spent</div>
+              </div>
+              <div style={S.heroSep} />
+              <div style={S.heroStat}>
+                <div style={{ ...S.heroStatVal, color: overBudg ? RED : GREEN }}>{fmt(Math.abs(remain))}</div>
+                <div style={S.heroStatLabel}>{overBudg ? "Over" : "Left"}</div>
+              </div>
+              <div style={S.heroSep} />
+              <div style={S.heroStat}>
+                <div style={{ ...S.heroStatVal, color: dailyLft < 0 ? RED : "#7EC84A", fontSize: 16 }}>
+                  {dailyLft < 0 ? "—" : fmt(dailyLft)}
+                </div>
+                <div style={S.heroStatLabel}>Daily Left</div>
+              </div>
+            </div>
+            <div style={S.heroMonth}>{month} · {daysLeft} days left</div>
+          </div>
+
+          <div style={S.section}>
+            <div style={S.sectionHead}>
+              <span style={S.sectionTitle}>Today</span>
+              <span style={S.sectionBadge}>{fmt(todayTot)}</span>
+            </div>
+            {todayExp.length === 0
+              ? <div style={S.empty}>Nothing logged today 🎉</div>
+              : todayExp.map(e => <ExpRow key={e.id} e={e} allCats={allCats} />)
+            }
+          </div>
+
+          <div style={S.section}>
+            <div style={S.sectionHead}><span style={S.sectionTitle}>Top This Month</span></div>
+            {allCats.map(c => ({ ...c, spent: catSp(c.name) }))
+              .filter(c => c.spent > 0).sort((a, b) => b.spent - a.spent).slice(0, 5)
+              .map(c => (
+                <div key={c.name} style={S.topRow}>
+                  <span style={S.topIcon}>{c.icon}</span>
+                  <div style={S.topInfo}>
+                    <div style={S.topName}>{c.name}</div>
+                    <div style={S.topBar}>
+                      <div style={{ ...S.topBarFill, width: `${Math.min((c.spent / c.budget) * 100, 100)}%`, background: c.spent > c.budget ? RED : c.color }} />
+                    </div>
+                  </div>
+                  <div style={S.topAmt}>{fmt(c.spent)}</div>
+                </div>
+              ))
+            }
+            {allCats.filter(c => catSp(c.name) > 0).length === 0 && (
+              <div style={S.empty}>No expenses this month yet</div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // ADD TAB
+    // ══════════════════════════════════════════════════════════════════════════
+    function AddTab({ form, setForm, addExpense, added, allCats }) {
+      const applyPreset = (p) => setForm(f => ({ ...f, amount: String(p.amount), category: p.category }));
+
+      return (
+        <div style={S.page}>
+          <div style={S.pageHeader}>Add Expense</div>
+          {added && <div style={S.successBanner}>✓ Expense saved!</div>}
+
+          <div style={S.addCard}>
+            <div style={S.amtWrap}>
+              <span style={S.rupeeSign}>₹</span>
+              <input type="number" placeholder="0" value={form.amount}
+                onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} style={S.amtInput} />
+            </div>
+            <div style={S.divider} />
+            <div style={S.fieldRow}>
+              <span style={S.fieldLabel}>📅 Date</span>
+              <input type="date" value={form.date}
+                onChange={e => setForm(f => ({ ...f, date: e.target.value }))} style={S.fieldInput} />
+            </div>
+            <div style={S.fieldRow}>
+              <span style={S.fieldLabel}>🏷️ Category</span>
+              <select value={form.category}
+                onChange={e => setForm(f => ({ ...f, category: e.target.value }))} style={S.fieldSelect}>
+                {allCats.map(c => <option key={c.name} value={c.name}>{c.icon} {c.name}</option>)}
+              </select>
+            </div>
+            <div style={{ ...S.fieldRow, borderBottom: "none" }}>
+              <span style={S.fieldLabel}>📝 Note</span>
+              <input type="text" placeholder="Optional" value={form.note}
+                onChange={e => setForm(f => ({ ...f, note: e.target.value }))} style={S.fieldInput} />
+            </div>
+          </div>
+
+          <div style={S.subHeader}>🏙️ Mumbai Quick Add</div>
+          <div style={S.presetsGrid}>
+            {MUMBAI_PRESETS.map(p => {
+              const active = form.amount === String(p.amount) && form.category === p.category;
+              return (
+                <button key={p.name} onClick={() => applyPreset(p)}
+                  style={{ ...S.presetBtn, ...(active ? S.presetBtnOn : {}) }}>
+                  <span style={S.presetEmoji}>{p.emoji}</span>
+                  <span style={S.presetName}>{p.name}</span>
+                  <span style={S.presetAmt}>{fmt(p.amount)}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div style={S.subHeader}>All Categories</div>
+          <div style={S.chips}>
+            {allCats.map(c => (
+              <button key={c.name} onClick={() => setForm(f => ({ ...f, category: c.name }))}
+                style={{
+                  ...S.chip,
+                  background: form.category === c.name ? c.color : "rgba(255,255,255,0.07)",
+                  color: form.category === c.name ? "#fff" : "#aaa",
+                  border: `1.5px solid ${form.category === c.name ? c.color : "transparent"}`,
+                }}>
+                {c.icon} {c.name}
+              </button>
+            ))}
+          </div>
+          <button onClick={addExpense} style={S.saveBtn}>Save Expense</button>
+        </div>
+      );
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // BUDGET TAB
+    // ══════════════════════════════════════════════════════════════════════════
+    function BudgetTab({ catSp, allCats }) {
+      const totBudget = allCats.reduce((s, c) => s + c.budget, 0);
+      const totSpent  = allCats.reduce((s, c) => s + catSp(c.name), 0);
+      const netLeft   = totBudget - totSpent;
+
+      return (
+        <div style={S.page}>
+          <div style={S.pageHeader}>Budget Tracker</div>
+          <div style={S.budgetSummary}>
+            <div style={S.budgetSumItem}>
+              <div style={S.budgetSumVal}>{fmt(totBudget)}</div>
+              <div style={S.budgetSumLabel}>Total Budget</div>
+            </div>
+            <div style={S.budgetSumItem}>
+              <div style={S.budgetSumVal}>{fmt(totSpent)}</div>
+              <div style={S.budgetSumLabel}>Spent</div>
+            </div>
+            <div style={S.budgetSumItem}>
+              <div style={{ ...S.budgetSumVal, color: netLeft < 0 ? RED : GREEN }}>{fmt(Math.abs(netLeft))}</div>
+              <div style={S.budgetSumLabel}>{netLeft < 0 ? "Over" : "Remaining"}</div>
+            </div>
+          </div>
+
+          {allCats.map(c => {
+            const spent = catSp(c.name);
+            const pct   = Math.min((spent / c.budget) * 100, 100);
+            const over  = spent > c.budget;
+            return (
+              <div key={c.name} style={S.budgetRow}>
+                <div style={S.budgetRowTop}>
+                  <div style={S.budgetRowLeft}>
+                    <span style={{ ...S.budgetIcon, background: c.color + "22" }}>{c.icon}</span>
+                    <div>
+                      <div style={S.budgetCatName}>{c.name}</div>
+                      <div style={S.budgetAmts}>
+                        <span style={{ color: over ? RED : "#ccc" }}>{fmt(spent)}</span>
+                        <span style={{ color: MUTED }}> / {fmt(c.budget)}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div style={{ ...S.budgetPct, color: over ? RED : c.color }}>{pct.toFixed(0)}%</div>
+                </div>
+                <div style={S.progTrack}>
+                  <div style={{ ...S.progFill, width: `${pct}%`, background: over ? `linear-gradient(90deg,${RED},#FF3D3D)` : `linear-gradient(90deg,${c.color}99,${c.color})` }} />
+                </div>
+                {over && <div style={S.overTag}>Over by {fmt(spent - c.budget)}</div>}
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // STATS TAB
+    // ══════════════════════════════════════════════════════════════════════════
+    function StatsTab({ expenses, income, allCats, catSp, sortedDates, byDate, delExpense }) {
+      const [view, setView] = useState("trends");
+
+      const now    = new Date();
+      const months = Array.from({ length: 6 }, (_, i) => {
+        const d   = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        return {
+          key, label: d.toLocaleString("en-IN", { month: "short" }),
+          total: expenses.filter(e => mkKey(e.date) === key).reduce((s, e) => s + e.amount, 0),
+          isCur: key === curMo(),
+        };
+      });
+      const maxMo  = Math.max(...months.map(m => m.total), 1);
+      const thisMo = months[5].total;
+      const lastMo = months[4].total;
+      const nz     = months.filter(m => m.total > 0);
+      const avgMo  = nz.length ? Math.round(nz.reduce((s, m) => s + m.total, 0) / nz.length) : 0;
+      const saved  = income - thisMo;
+
+      const catData  = allCats.map(c => ({ ...c, spent: catSp(c.name) })).filter(c => c.spent > 0).sort((a, b) => b.spent - a.spent).slice(0, 6);
+      const catTotal = catData.reduce((s, c) => s + c.spent, 0);
+
+      return (
+        <div style={S.page}>
+          <div style={S.pageHeader}>Insights</div>
+          <div style={S.subTabs}>
+            <button onClick={() => setView("trends")} style={{ ...S.subTab, ...(view === "trends" ? S.subTabOn : {}) }}>Trends</button>
+            <button onClick={() => setView("history")} style={{ ...S.subTab, ...(view === "history" ? S.subTabOn : {}) }}>History</button>
+          </div>
+
+          {view === "trends" && (
+            <>
+              <div style={S.statsRow}>
+                <div style={S.statCard}><div style={S.statVal}>{fmt(thisMo)}</div><div style={S.statLabel}>This Month</div></div>
+                <div style={S.statCard}><div style={S.statVal}>{fmt(lastMo)}</div><div style={S.statLabel}>Last Month</div></div>
+              </div>
+              <div style={S.statsRow}>
+                <div style={S.statCard}><div style={{ ...S.statVal, color: ACCENT }}>{fmt(avgMo)}</div><div style={S.statLabel}>Avg / Month</div></div>
+                <div style={S.statCard}><div style={{ ...S.statVal, color: saved >= 0 ? GREEN : RED }}>{fmt(Math.abs(saved))}</div><div style={S.statLabel}>{saved >= 0 ? "Saved" : "Over"}</div></div>
+              </div>
+
+              <div style={{ ...S.section, marginTop: 16 }}>
+                <div style={S.sectionHead}><span style={S.sectionTitle}>6-Month Trend</span></div>
+                <div style={{ background: CARD, borderRadius: 16, padding: "16px 12px" }}>
+                  {months.map((m, i) => (
+                    <div key={m.key} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: i < 5 ? 10 : 0 }}>
+                      <span style={{ color: m.isCur ? ACCENT : MUTED, fontSize: 11, width: 30, fontWeight: 700 }}>{m.label}</span>
+                      <div style={{ flex: 1, height: 22, background: "rgba(255,255,255,0.06)", borderRadius: 6, overflow: "hidden" }}>
+                        <div style={{
+                          height: "100%", borderRadius: 6,
+                          width: `${(m.total / maxMo) * 100}%`,
+                          background: m.isCur ? `linear-gradient(90deg,${ACCENT}88,${ACCENT})` : "linear-gradient(90deg,rgba(74,168,232,0.4),rgba(74,168,232,0.7))",
+                          minWidth: m.total > 0 ? 4 : 0,
+                        }} />
+                      </div>
+                      <span style={{ color: m.isCur ? ACCENT : TEXT, fontSize: 11, fontWeight: 700, width: 64, textAlign: "right" }}>
+                        {m.total > 0 ? fmt(m.total) : "—"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div style={S.section}>
+                <div style={S.sectionHead}><span style={S.sectionTitle}>This Month — Categories</span></div>
+                {catData.length === 0
+                  ? <div style={S.empty}>No spending data this month</div>
+                  : (
+                    <div style={{ background: CARD, borderRadius: 16, padding: "14px 12px" }}>
+                      {catData.map((c, i) => {
+                        const pct = catTotal > 0 ? (c.spent / catTotal) * 100 : 0;
+                        return (
+                          <div key={c.name} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: i < catData.length - 1 ? 12 : 0 }}>
+                            <span style={{ fontSize: 16, width: 22 }}>{c.icon}</span>
+                            <div style={{ flex: 1 }}>
+                              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+                                <span style={{ color: TEXT, fontSize: 12, fontWeight: 600 }}>{c.name}</span>
+                                <span style={{ color: c.color, fontSize: 11, fontWeight: 700 }}>{pct.toFixed(0)}%</span>
+                              </div>
+                              <div style={{ height: 4, background: "rgba(255,255,255,0.08)", borderRadius: 4, overflow: "hidden" }}>
+                                <div style={{ height: "100%", width: `${pct}%`, background: c.color, borderRadius: 4 }} />
+                              </div>
+                            </div>
+                            <span style={{ color: MUTED, fontSize: 11, fontWeight: 600, width: 54, textAlign: "right" }}>{fmt(c.spent)}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )
+                }
+              </div>
+            </>
+          )}
+
+          {view === "history" && <HistoryList sortedDates={sortedDates} byDate={byDate} delExpense={delExpense} allCats={allCats} />}
+        </div>
+      );
+    }
+
+    function HistoryList({ sortedDates, byDate, delExpense, allCats }) {
+      const [confirm, setConfirm] = useState(null);
+      if (sortedDates.length === 0) return <div style={{ ...S.empty, margin: "20px 16px" }}>No expenses recorded yet.</div>;
+
+      return (
+        <div>
+          {sortedDates.map(date => {
+            const dayExp = byDate[date];
+            const dayTot = dayExp.reduce((s, e) => s + e.amount, 0);
+            const label  = date === toStr() ? "Today"
+              : new Date(date + "T00:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+            return (
+              <div key={date} style={S.dayGroup}>
+                <div style={S.dayHeader}>
+                  <span style={S.dayLabel}>{label}</span>
+                  <span style={S.dayTotal}>{fmt(dayTot)}</span>
+                </div>
+                {dayExp.map(e => {
+                  const cat = allCats.find(c => c.name === e.category);
+                  return (
+                    <div key={e.id} style={S.histRow}>
+                      <div style={{ ...S.expIcon, background: (cat?.color || "#888") + "22" }}>{cat?.icon || "?"}</div>
+                      <div style={S.expInfo}>
+                        <div style={S.expCat}>{e.category}</div>
+                        {e.note && <div style={S.expNote}>{e.note}</div>}
+                      </div>
+                      <div style={S.histRight}>
+                        <div style={{ ...S.expAmt, color: cat?.color || MUTED }}>{fmt(e.amount)}</div>
+                        {confirm === e.id ? (
+                          <div style={{ display: "flex", gap: 4 }}>
+                            <button style={S.confirmYes} onClick={() => { delExpense(e.id); setConfirm(null); }}>Del</button>
+                            <button style={S.confirmNo} onClick={() => setConfirm(null)}>No</button>
+                          </div>
+                        ) : (
+                          <button style={S.delBtn} onClick={() => setConfirm(e.id)}>✕</button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // SETTINGS TAB
+    // ══════════════════════════════════════════════════════════════════════════
+    function SettingsTab({ income, updateIncome, updateBudget, allCats, customCats, addCat, delCat, resetData }) {
+      const [editInc, setEditInc]     = useState(String(income));
+      const [incSaved, setIncSaved]   = useState(false);
+      const [editBudCat, setEBC]      = useState(null);
+      const [editBudVal, setEBV]      = useState("");
+      const [newCat, setNewCat]       = useState({ name: "", icon: "", budget: "", color: PALETTE[0] });
+      const [catAdded, setCatAdded]   = useState(false);
+      const [catError, setCatError]   = useState("");
+      const [showReset, setShowReset] = useState(false);
+
+      const saveIncome = () => {
+        const v = Number(editInc);
+        if (isNaN(v) || v <= 0) return;
+        updateIncome(v);
+        setIncSaved(true); setTimeout(() => setIncSaved(false), 1500);
+      };
+
+      const saveBudget = (name) => {
+        const v = Number(editBudVal);
+        if (isNaN(v) || v <= 0) return;
+        updateBudget(name, v); setEBC(null);
+      };
+
+      const submitNewCat = () => {
+        if (!newCat.name.trim() || !newCat.icon.trim() || !newCat.budget) { setCatError("Fill all fields"); return; }
+        if (allCats.find(c => c.name.toLowerCase() === newCat.name.trim().toLowerCase())) { setCatError("Name already exists"); return; }
+        addCat({ name: newCat.name.trim(), icon: newCat.icon.trim(), budget: Number(newCat.budget), color: newCat.color });
+        setNewCat({ name: "", icon: "", budget: "", color: PALETTE[0] });
+        setCatError(""); setCatAdded(true); setTimeout(() => setCatAdded(false), 1500);
+      };
+
+      return (
+        <div style={S.page}>
+          <div style={S.pageHeader}>Settings</div>
+
+          {/* Income */}
+          <div style={S.settSect}>
+            <div style={S.settTitle}>💰 Monthly Income</div>
+            <div style={S.settCard}>
+              <div style={S.fieldRow}>
+                <span style={S.fieldLabel}>₹ Amount</span>
+                <input type="number" value={editInc} onChange={e => setEditInc(e.target.value)}
+                  style={{ ...S.fieldInput, fontSize: 17, fontWeight: 700, color: ACCENT }} />
+              </div>
+              <button onClick={saveIncome}
+                style={{ ...S.saveBtn, margin: "10px 0 4px", background: incSaved ? GREEN : ACCENT, color: "#0D1117" }}>
+                {incSaved ? "✓ Saved!" : "Update Income"}
+              </button>
+            </div>
+          </div>
+
+          {/* Add Category */}
+          <div style={S.settSect}>
+            <div style={S.settTitle}>➕ Add Custom Category</div>
+            {catAdded && <div style={S.successBanner}>✓ Category added!</div>}
+            {catError && <div style={{ ...S.successBanner, background: "rgba(255,70,70,0.12)", color: RED, borderColor: "rgba(255,70,70,0.3)" }}>{catError}</div>}
+            <div style={S.settCard}>
+              <div style={S.fieldRow}>
+                <span style={S.fieldLabel}>Name</span>
+                <input type="text" placeholder="e.g. Doctor Fees" value={newCat.name}
+                  onChange={e => setNewCat(n => ({ ...n, name: e.target.value }))} style={S.fieldInput} />
+              </div>
+              <div style={S.fieldRow}>
+                <span style={S.fieldLabel}>Emoji</span>
+                <input type="text" placeholder="🏥" value={newCat.icon} maxLength={2}
+                  onChange={e => setNewCat(n => ({ ...n, icon: e.target.value }))}
+                  style={{ ...S.fieldInput, fontSize: 22 }} />
+              </div>
+              <div style={S.fieldRow}>
+                <span style={S.fieldLabel}>Monthly Budget</span>
+                <input type="number" placeholder="₹ 2000" value={newCat.budget}
+                  onChange={e => setNewCat(n => ({ ...n, budget: e.target.value }))} style={S.fieldInput} />
+              </div>
+              <div style={{ ...S.fieldRow, borderBottom: "none", alignItems: "flex-start" }}>
+                <span style={{ ...S.fieldLabel, paddingTop: 4 }}>Color</span>
+                <div style={{ display: "flex", gap: 7, flexWrap: "wrap", justifyContent: "flex-end", flex: 1 }}>
+                  {PALETTE.slice(0, 10).map(col => (
+                    <button key={col} onClick={() => setNewCat(n => ({ ...n, color: col }))}
+                      style={{ width: 24, height: 24, borderRadius: "50%", background: col, border: newCat.color === col ? "2.5px solid #fff" : "2px solid transparent", cursor: "pointer", padding: 0 }} />
+                  ))}
+                </div>
+              </div>
+              <button onClick={submitNewCat}
+                style={{ ...S.saveBtn, margin: "10px 0 4px", background: newCat.color || ACCENT, color: "#fff" }}>
+                Add Category
+              </button>
+            </div>
+          </div>
+
+          {/* Edit Budgets */}
+          <div style={S.settSect}>
+            <div style={S.settTitle}>✏️ Edit Budgets</div>
+            <div style={{ ...S.settCard, padding: "4px 12px" }}>
+              {allCats.map(c => {
+                const isCus = !!customCats.find(cc => cc.name === c.name);
+                const isEd  = editBudCat === c.name;
+                return (
+                  <div key={c.name} style={{ ...S.fieldRow, alignItems: "center" }}>
+                    <span style={{ marginRight: 6, fontSize: 15 }}>{c.icon}</span>
+                    <span style={{ ...S.fieldLabel, flex: 1, fontSize: 12 }}>{c.name}</span>
+                    {isEd ? (
+                      <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                        <input type="number" value={editBudVal} onChange={e => setEBV(e.target.value)}
+                          style={{ ...S.fieldInput, width: 70, background: CARD2, borderRadius: 6, padding: "3px 6px", fontSize: 13 }} />
+                        <button onClick={() => saveBudget(c.name)}
+                          style={{ background: ACCENT, color: "#000", border: "none", borderRadius: 6, padding: "4px 8px", fontWeight: 700, fontSize: 11, cursor: "pointer" }}>✓</button>
+                        <button onClick={() => setEBC(null)}
+                          style={{ background: CARD2, color: MUTED, border: "none", borderRadius: 6, padding: "4px 8px", fontSize: 11, cursor: "pointer" }}>✕</button>
+                      </div>
+                    ) : (
+                      <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                        <span style={{ color: c.color, fontSize: 11, fontWeight: 700 }}>{fmt(c.budget)}</span>
+                        <button onClick={() => { setEBC(c.name); setEBV(String(c.budget)); }}
+                          style={{ background: CARD2, color: MUTED, border: "none", borderRadius: 6, padding: "3px 7px", fontSize: 10, cursor: "pointer" }}>Edit</button>
+                        {isCus && (
+                          <button onClick={() => delCat(c.name)}
+                            style={{ background: "rgba(255,70,70,0.12)", color: RED, border: "none", borderRadius: 6, padding: "3px 7px", fontSize: 10, cursor: "pointer" }}>Del</button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Danger Zone */}
+          <div style={S.settSect}>
+            <div style={S.settTitle}>⚠️ Danger Zone</div>
+            <div style={S.settCard}>
+              {showReset ? (
+                <>
+                  <div style={{ color: TEXT, fontSize: 13, marginBottom: 12 }}>This deletes ALL expense history. Cannot be undone.</div>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button onClick={() => { resetData(); setShowReset(false); }}
+                      style={{ flex: 1, background: RED, color: "#fff", border: "none", borderRadius: 10, padding: 12, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
+                      Yes, Delete All
+                    </button>
+                    <button onClick={() => setShowReset(false)}
+                      style={{ flex: 1, background: CARD2, color: MUTED, border: "none", borderRadius: 10, padding: 12, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
+                      Cancel
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <button onClick={() => setShowReset(true)}
+                  style={{ width: "100%", background: "rgba(255,70,70,0.08)", color: RED, border: "1px solid rgba(255,70,70,0.25)", borderRadius: 10, padding: 12, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
+                  Reset All Expense Data
+                </button>
+              )}
+            </div>
+          </div>
+          <div style={{ height: 32 }} />
+        </div>
+      );
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // SHARED
+    // ══════════════════════════════════════════════════════════════════════════
+    function ExpRow({ e, allCats }) {
+      const cat = allCats.find(c => c.name === e.category);
+      return (
+        <div style={S.expRow}>
+          <div style={{ ...S.expIcon, background: (cat?.color || "#888") + "33" }}>{cat?.icon || "?"}</div>
+          <div style={S.expInfo}>
+            <div style={S.expCat}>{e.category}</div>
+            {e.note && <div style={S.expNote}>{e.note}</div>}
+          </div>
+          <div style={{ ...S.expAmt, color: cat?.color || "#888" }}>{fmt(e.amount)}</div>
+        </div>
+      );
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // STYLES
+    // ══════════════════════════════════════════════════════════════════════════
+    const S = {
+      shell: { minHeight: "100vh", background: "#070A0F", display: "flex", justifyContent: "center", alignItems: "flex-start", fontFamily: "'DM Sans','Segoe UI',system-ui,sans-serif" },
+      phone: { width: "100%", maxWidth: 430, minHeight: "100vh", background: BG, display: "flex", flexDirection: "column", position: "relative" },
+      statusBar:   { display: "flex", justifyContent: "space-between", padding: "10px 20px 4px", color: MUTED, fontSize: 11, letterSpacing: "0.5px", background: BG },
+      statusTime:  { fontWeight: 700, color: TEXT },
+      statusRight: { fontWeight: 600 },
+      content: { flex: 1, overflowY: "auto", overflowX: "hidden", paddingBottom: 80, scrollbarWidth: "none", WebkitOverflowScrolling: "touch" },
+      page:    { padding: "0 0 20px" },
+      heroCard:   { margin: "12px 16px", background: "linear-gradient(145deg,#1A2744 0%,#0F1A30 100%)", borderRadius: 24, padding: "24px 20px 16px", border: "1px solid rgba(255,209,102,0.15)", boxShadow: "0 8px 32px rgba(0,0,0,0.4)" },
+      heroLabel:  { color: MUTED, fontSize: 11, letterSpacing: "1.5px", textTransform: "uppercase", marginBottom: 4 },
+      heroIncome: { color: ACCENT, fontSize: 32, fontWeight: 800, letterSpacing: "-1px" },
+      arcWrap:    { position: "relative", display: "flex", justifyContent: "center", margin: "8px 0 4px" },
+      arcCenter:  { position: "absolute", bottom: 8, left: "50%", transform: "translateX(-50%)", textAlign: "center" },
+      arcPct:     { color: TEXT, fontSize: 22, fontWeight: 800 },
+      arcSub:     { color: MUTED, fontSize: 10, letterSpacing: "1px", textTransform: "uppercase" },
+      heroRow:    { display: "flex", justifyContent: "space-around", alignItems: "center", marginTop: 8, paddingTop: 12, borderTop: "1px solid rgba(255,255,255,0.07)" },
+      heroStat:   { textAlign: "center" },
+      heroStatVal:   { color: TEXT, fontSize: 20, fontWeight: 700 },
+      heroStatLabel: { color: MUTED, fontSize: 11, marginTop: 2 },
+      heroSep:    { width: 1, height: 36, background: "rgba(255,255,255,0.1)" },
+      heroMonth:  { textAlign: "center", color: MUTED, fontSize: 11, marginTop: 10, letterSpacing: "0.5px" },
+      section:      { margin: "8px 16px 0" },
+      sectionHead:  { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10, marginTop: 16 },
+      sectionTitle: { color: TEXT, fontSize: 14, fontWeight: 700 },
+      sectionBadge: { background: "rgba(255,209,102,0.12)", color: ACCENT, fontSize: 12, fontWeight: 700, padding: "3px 10px", borderRadius: 20 },
+      empty:        { color: MUTED, fontSize: 13, padding: 16, textAlign: "center", background: CARD, borderRadius: 14, lineHeight: 1.6 },
+      expRow:  { display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: CARD, borderRadius: 14, marginBottom: 6 },
+      expIcon: { width: 36, height: 36, borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 },
+      expInfo: { flex: 1, minWidth: 0 },
+      expCat:  { color: TEXT, fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+      expNote: { color: MUTED, fontSize: 11, marginTop: 2 },
+      expAmt:  { fontWeight: 700, fontSize: 14, flexShrink: 0 },
+      topRow:     { display: "flex", alignItems: "center", gap: 10, marginBottom: 10 },
+      topIcon:    { fontSize: 18, width: 28, textAlign: "center" },
+      topInfo:    { flex: 1 },
+      topName:    { color: TEXT, fontSize: 12, fontWeight: 600, marginBottom: 4 },
+      topBar:     { height: 4, background: "rgba(255,255,255,0.08)", borderRadius: 4, overflow: "hidden" },
+      topBarFill: { height: "100%", borderRadius: 4, transition: "width 0.5s ease" },
+      topAmt:     { color: MUTED, fontSize: 12, fontWeight: 600, flexShrink: 0 },
+      pageHeader: { color: TEXT, fontSize: 20, fontWeight: 800, padding: "16px 20px 8px", letterSpacing: "-0.5px" },
+      subHeader:  { color: MUTED, fontSize: 11, letterSpacing: "1px", textTransform: "uppercase", margin: "14px 20px 8px" },
+      successBanner: { margin: "0 16px 8px", background: "rgba(70,200,120,0.15)", color: GREEN, borderRadius: 12, padding: "10px 16px", fontSize: 14, fontWeight: 600, border: "1px solid rgba(70,200,120,0.3)" },
+      addCard:    { margin: "0 16px", background: CARD, borderRadius: 20, padding: "8px 16px 12px", border: "1px solid rgba(255,255,255,0.06)" },
+      amtWrap:    { display: "flex", alignItems: "center", gap: 4, padding: "12px 0 8px" },
+      rupeeSign:  { color: ACCENT, fontSize: 32, fontWeight: 700 },
+      amtInput:   { flex: 1, background: "transparent", border: "none", outline: "none", color: TEXT, fontSize: 40, fontWeight: 800, letterSpacing: "-2px", width: "100%" },
+      divider:    { height: 1, background: "rgba(255,255,255,0.07)", margin: "4px 0 8px" },
+      fieldRow:   { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 0", borderBottom: "1px solid rgba(255,255,255,0.05)" },
+      fieldLabel: { color: MUTED, fontSize: 13, fontWeight: 500 },
+      fieldInput: { background: "transparent", border: "none", outline: "none", color: TEXT, fontSize: 13, textAlign: "right", flex: 1, marginLeft: 8 },
+      fieldSelect:{ background: CARD, border: "none", outline: "none", color: TEXT, fontSize: 13, textAlign: "right", flex: 1, marginLeft: 8, cursor: "pointer" },
+      presetsGrid: { display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 8, padding: "0 16px" },
+      presetBtn:   { display: "flex", flexDirection: "column", alignItems: "center", gap: 3, background: CARD, border: "1.5px solid transparent", borderRadius: 14, padding: "10px 6px", cursor: "pointer" },
+      presetBtnOn: { background: "rgba(255,209,102,0.12)", border: "1.5px solid rgba(255,209,102,0.4)" },
+      presetEmoji: { fontSize: 22 },
+      presetName:  { color: TEXT, fontSize: 10, fontWeight: 600, textAlign: "center" },
+      presetAmt:   { color: ACCENT, fontSize: 10, fontWeight: 700 },
+      chips: { display: "flex", flexWrap: "wrap", gap: 6, padding: "0 16px" },
+      chip:  { padding: "5px 10px", borderRadius: 20, fontSize: 11, fontWeight: 600, cursor: "pointer" },
+      saveBtn: { display: "block", width: "calc(100% - 32px)", margin: "16px 16px 0", padding: 16, background: ACCENT, color: "#0D1117", fontWeight: 800, fontSize: 16, borderRadius: 16, border: "none", cursor: "pointer" },
+      budgetSummary: { display: "flex", gap: 8, margin: "0 16px 12px", background: CARD, borderRadius: 16, padding: "14px 8px" },
+      budgetSumItem: { flex: 1, textAlign: "center" },
+      budgetSumVal:  { color: TEXT, fontSize: 15, fontWeight: 800 },
+      budgetSumLabel:{ color: MUTED, fontSize: 10, marginTop: 2 },
+      budgetRow:     { margin: "0 16px 6px", background: CARD, borderRadius: 14, padding: 12 },
+      budgetRowTop:  { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
+      budgetRowLeft: { display: "flex", alignItems: "center", gap: 10 },
+      budgetIcon:    { width: 32, height: 32, borderRadius: 9, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0 },
+      budgetCatName: { color: TEXT, fontSize: 13, fontWeight: 600 },
+      budgetAmts:    { fontSize: 11, marginTop: 2 },
+      budgetPct:     { fontSize: 13, fontWeight: 700, flexShrink: 0 },
+      progTrack:     { height: 5, background: "rgba(255,255,255,0.07)", borderRadius: 10, overflow: "hidden" },
+      progFill:      { height: "100%", borderRadius: 10, transition: "width 0.5s ease" },
+      overTag:       { color: RED, fontSize: 11, marginTop: 6, fontWeight: 600 },
+      statsRow:  { display: "flex", gap: 8, margin: "0 16px 8px" },
+      statCard:  { flex: 1, background: CARD, borderRadius: 14, padding: "14px 12px" },
+      statVal:   { color: TEXT, fontSize: 17, fontWeight: 800 },
+      statLabel: { color: MUTED, fontSize: 10, marginTop: 3 },
+      subTabs:  { display: "flex", margin: "0 16px 16px", background: CARD2, borderRadius: 12, padding: 4 },
+      subTab:   { flex: 1, padding: "8px 0", border: "none", background: "transparent", color: MUTED, fontSize: 13, fontWeight: 600, borderRadius: 9, cursor: "pointer" },
+      subTabOn: { background: CARD, color: TEXT, boxShadow: "0 2px 8px rgba(0,0,0,0.3)" },
+      dayGroup:   { margin: "0 16px 8px" },
+      dayHeader:  { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 4px 6px" },
+      dayLabel:   { color: MUTED, fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.8px" },
+      dayTotal:   { color: ACCENT, fontSize: 13, fontWeight: 700 },
+      histRow:    { display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: CARD, borderRadius: 14, marginBottom: 5 },
+      histRight:  { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, flexShrink: 0 },
+      delBtn:     { background: "rgba(255,70,70,0.1)", color: RED, border: "none", borderRadius: 6, padding: "2px 7px", fontSize: 11, cursor: "pointer" },
+      confirmYes: { background: "#FF3D3D", color: "#fff", border: "none", borderRadius: 6, padding: "3px 8px", fontSize: 11, cursor: "pointer" },
+      confirmNo:  { background: CARD2, color: MUTED, border: "none", borderRadius: 6, padding: "3px 8px", fontSize: 11, cursor: "pointer" },
+      settSect:   { margin: "0 16px 16px" },
+      settTitle:  { color: TEXT, fontSize: 13, fontWeight: 700, marginBottom: 8 },
+      settCard:   { background: CARD, borderRadius: 16, padding: "4px 16px 12px", border: "1px solid rgba(255,255,255,0.05)" },
+      nav:          { position: "fixed", bottom: 0, left: "50%", transform: "translateX(-50%)", width: "100%", maxWidth: 430, display: "flex", background: "rgba(13,17,23,0.96)", backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)", borderTop: "1px solid rgba(255,255,255,0.07)", padding: "8px 0 max(12px, env(safe-area-inset-bottom))", zIndex: 100 },
+      navBtn:       { flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 3, background: "none", border: "none", cursor: "pointer", padding: "4px 0" },
+      navIcon:      { fontSize: 20, color: MUTED },
+      navIconActive:{ fontSize: 20, color: ACCENT },
+      navLabel:     { fontSize: 10, letterSpacing: "0.3px" },
+      addBubble:    { display: "inline-flex", width: 44, height: 44, background: ACCENT, color: "#0D1117", borderRadius: 14, alignItems: "center", justifyContent: "center", fontSize: 28, fontWeight: 300, marginTop: -8, boxShadow: "0 4px 16px rgba(255,209,102,0.35)" },
+    };
+
+    // ── RENDER ────────────────────────────────────────────────────────────────
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+
+  <!-- Service Worker Registration -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then(reg => console.log('✅ SW registered, scope:', reg.scope))
+          .catch(err => console.warn('SW registration failed:', err));
+      });
+    }
+  </script>
+</body>
+</html>
